@@ -1,0 +1,157 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RS Electricals - Calculators</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;background:#f6f8fb;color:#111;margin:0;padding:20px}
+    .card{max-width:720px;margin:18px auto;padding:18px;background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.06)}
+    h1{color:#0a66c2;margin:0 0 12px}
+    label{display:block;margin:8px 0 4px;font-weight:600}
+    input,select{width:100%;padding:8px;border:1px solid #ddd;border-radius:4px}
+    .row{display:flex;gap:12px}
+    .col{flex:1}
+    button{background:#0a66c2;color:#fff;padding:10px 14px;border:none;border-radius:6px;cursor:pointer;margin-top:10px}
+    .result{margin-top:12px;padding:10px;background:#eef6ff;border-left:4px solid #0a66c2}
+    small{color:#666}
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>RS Electricals — Load & Wire Calculator</h1>
+    <p><small>Type appliance watt and hours, click Calculate.</small></p>
+
+    <!-- Load calculator -->
+    <div>
+      <label>Appliances (example):</label>
+      <div id="appliances">
+        <div class="row" style="margin-bottom:8px">
+          <input class="col" type="text" placeholder="Appliance name (e.g., Fan)" data-name />
+          <input class="col" type="number" placeholder="Power (Watt) e.g. 75" data-watt />
+          <input class="col" type="number" placeholder="Hours/day e.g. 8" data-hours />
+        </div>
+      </div>
+      <button id="addRow">+ Add appliance</button>
+      <button id="calcLoad">Calculate Load</button>
+
+      <div id="loadResult" class="result" style="display:none"></div>
+    </div>
+
+    <hr/>
+
+    <!-- Wire size calculator -->
+    <div>
+      <h3>Wire Size Suggestion</h3>
+      <label>Enter total load (Watts)</label>
+      <input id="totalWatts" type="number" placeholder="e.g. 2500" />
+      <label>Voltage</label>
+      <select id="voltage"><option value="230">230 V (Single phase)</option><option value="415">415 V (Three phase)</option></select>
+      <label>Distance (one-way in meters)</label>
+      <input id="distance" type="number" placeholder="e.g. 30" />
+      <button id="calcWire">Suggest Wire Size</button>
+      <div id="wireResult" class="result" style="display:none"></div>
+    </div>
+
+    <hr/>
+    <p><small>Contact: +91-XXXXXXXXXX • Banda, Uttar Pradesh • <a href="#">Book Now</a></small></p>
+  </div>
+
+<script>
+  // Add more appliance rows
+  document.getElementById('addRow').addEventListener('click', ()=>{
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.marginBottom='8px';
+    row.innerHTML = '<input class="col" type="text" placeholder="Appliance name (e.g., Light)" data-name />'
+                  + '<input class="col" type="number" placeholder="Power (Watt)" data-watt />'
+                  + '<input class="col" type="number" placeholder="Hours/day" data-hours />';
+    document.getElementById('appliances').appendChild(row);
+  });
+
+  // Load calculation
+  document.getElementById('calcLoad').addEventListener('click', ()=>{
+    const rows = document.querySelectorAll('[data-watt]');
+    let totalWhPerDay = 0;
+    let details = [];
+    rows.forEach(r=>{
+      const watt = Number(r.value || r.placeholder && r.placeholder.includes('Power') ? r.value : r.value);
+    });
+    // compute by iterating parent row elements
+    const rowsParent = document.querySelectorAll('#appliances > .row');
+    totalWhPerDay = 0;
+    details = [];
+    rowsParent.forEach(r=>{
+      const name = r.querySelector('[data-name]').value || 'Item';
+      const watt = Number(r.querySelector('[data-watt]').value) || 0;
+      const hrs = Number(r.querySelector('[data-hours]').value) || 0;
+      const wh = watt * hrs; // watt-hours per day for that appliance
+      totalWhPerDay += wh;
+      if(watt>0 && hrs>0) details.push(name + ': ' + watt + 'W × ' + hrs + 'h = ' + wh + ' Wh/day');
+    });
+
+    // step-by-step arithmetic:
+    // totalWhPerDay is sum of (watt * hours) for each appliance
+    // convert to kWh/day
+    const kWhPerDay = totalWhPerDay / 1000;
+    // average power in kW if we consider hours in a day: kW = kWh/day / (average hours) but for wiring we need current
+    // Use worst-case: assume simultaneous running => totalWatts = sum of watts
+    let totalWattsSimul = 0;
+    rowsParent.forEach(r=>{
+      totalWattsSimul += Number(r.querySelector('[data-watt]').value) || 0;
+    });
+
+    // Current (A) = Power (W) / Voltage (V)
+    const voltage = 230;
+    const currentA = (totalWattsSimul / voltage);
+    // round
+    const currentAr = Math.round(currentA*100)/100;
+
+    // Display
+    const out = [];
+    out.push('<strong>Detailed:</strong><br/>' + (details.length?details.join('<br/>'):'No appliances entered'));
+    out.push('<br/><strong>Total (sum of Watt×hrs):</strong> ' + totalWhPerDay + ' Wh/day (' + (Math.round(kWhPerDay*100)/100) + ' kWh/day)');
+    out.push('<br/><strong>Assuming simultaneous use (worst-case) total power:</strong> ' + totalWattsSimul + ' W');
+    out.push('<br/><strong>Estimated current at 230V:</strong> ' + currentAr + ' A');
+
+    document.getElementById('loadResult').style.display='block';
+    document.getElementById('loadResult').innerHTML = out.join('');
+  });
+
+  // Wire size suggestion (very basic rule-of-thumb)
+  document.getElementById('calcWire').addEventListener('click', ()=>{
+    const watts = Number(document.getElementById('totalWatts').value) || 0;
+    const voltage = Number(document.getElementById('voltage').value) || 230;
+    const dist = Number(document.getElementById('distance').value) || 0;
+
+    // current = P/V
+    const I = watts / voltage;
+    // Round
+    const Ir = Math.round(I*100)/100;
+
+    // Simple rule-of-thumb table (approx) for copper single-phase typical:
+    // up to 10 A -> 1.0 mm² ; up to 16A -> 1.5 mm² ; up to 25A -> 2.5 mm² ; up to 40A -> 4.0 mm² ; up to 63A -> 6.0 mm²
+    let suggested = '1.5 mm²';
+    if(Ir <= 10) suggested = '1.0 mm²';
+    else if(Ir <= 16) suggested = '1.5 mm²';
+    else if(Ir <= 25) suggested = '2.5 mm²';
+    else if(Ir <= 40) suggested = '4.0 mm²';
+    else if(Ir <= 63) suggested = '6.0 mm²';
+    else suggested = 'Use 10 mm² or consult an engineer';
+
+    // simple voltage-drop warning for long runs (very rough)
+    let vd_warn = '';
+    if(dist > 30 && Ir > 10) vd_warn = '<br/><small>Note: Long distance ('+dist+'m) and current '+Ir+'A may cause voltage drop — consider larger conductor.</small>';
+
+    const html = '<strong>Estimated current:</strong> ' + Ir + ' A' 
+               + '<br/><strong>Suggested conductor size (approx):</strong> ' + suggested
+               + vd_warn;
+
+    document.getElementById('wireResult').style.display='block';
+    document.getElementById('wireResult').innerHTML = html;
+  });
+
+</script>
+</body>
+</html>
